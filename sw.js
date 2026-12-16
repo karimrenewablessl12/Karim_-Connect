@@ -1,4 +1,4 @@
-const CACHE_NAME = "karim-connect-index-v10";
+const CACHE_NAME = "karim-connect-v11";
 const APP_SHELL = [
   "./index.html",
   "./manifest.json",
@@ -43,7 +43,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-
   if (url.origin !== self.location.origin) {
     return;
   }

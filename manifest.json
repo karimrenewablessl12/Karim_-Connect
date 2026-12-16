@@ -2,7 +2,7 @@
   "id": "karim-connect-pwa",
   "name": "Karim Connect — Team Chat & Media",
   "short_name": "Karim Connect",
-  "description": "Karim Renewables internal team messaging, voice/video calls, and media sharing PWA.",
+  "description": "Karim Renewables internal team messaging, 1-on-1 direct chat, voice/video calls, and media sharing PWA.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
