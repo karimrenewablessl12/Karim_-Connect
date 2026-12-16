@@ -1,70 +1,77 @@
-const CACHE_NAME = "karim-connect-v11";
+/* Karim Connect service worker
+ * Caches only the local application shell. Firebase, Cloudinary, signaling,
+ * and other dynamic/network requests are deliberately not cached.
+ */
+"use strict";
+
+const CACHE_NAME = "karim-connect-shell-v1";
 const APP_SHELL = [
+  "./",
   "./index.html",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./icon_192.png"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(APP_SHELL).catch((err) => {
-        console.warn("APP_SHELL precache warning:", err);
-      })
-    )
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    (async () => {
-      const keys = await caches.keys();
-      await Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      );
-      if (self.registration && self.registration.navigationPreload) {
-        try {
-          await self.registration.navigationPreload.enable();
-        } catch (err) {
-          console.warn("Navigation preload not supported:", err);
-        }
-      }
-      await self.clients.claim();
-    })()
+    caches.keys()
+      .then((names) => Promise.all(
+        names
+          .filter((name) => name.startsWith("karim-connect-shell-") && name !== CACHE_NAME)
+          .map((name) => caches.delete(name))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
+  const request = event.request;
+  if (request.method !== "GET") return;
 
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) {
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // For page navigations, prefer the latest deployed page; use cached shell offline.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          return (await caches.match("./index.html")) || (await caches.match("./"));
+        })
+    );
     return;
   }
 
-  event.respondWith(
-    (async () => {
-      try {
-        const preloaded = await event.preloadResponse;
-        const networkRes = preloaded || (await fetch(req));
-        if (networkRes && networkRes.status === 200 && networkRes.type === "basic") {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(req, networkRes.clone());
-        }
-        return networkRes;
-      } catch (err) {
-        const cached = await caches.match(req, { ignoreSearch: true });
+  // Cache-first only for the explicitly listed local shell assets.
+  const path = url.pathname;
+  const allowed = ["/manifest.json", "/icon_192.png"];
+  if (allowed.some((suffix) => path.endsWith(suffix)) || path.endsWith("/index.html")) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
         if (cached) return cached;
-        if (req.mode === "navigate") {
-          return (await caches.match("./index.html")) || Response.error();
-        }
-        return Response.error();
-      }
-    })()
-  );
+        return fetch(request).then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        });
+      })
+    );
+  }
 });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f5132" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="icon" type="image/png" href="./icon_192.png" />
   <title>Karim Connect — Team Chat, Media &amp; Calls</title>
   <style>
     :root {
@@ -262,8 +262,9 @@
       <input type="text" id="newUserName" placeholder="e.g., Mohamed Kamara" />
       <label>User Email *</label>
       <input type="email" id="newUserEmail" placeholder="mohamed@karimrenewables.com" />
-      <label>Initial Password (min 6 chars, for Firebase Auth account creation) *</label>
-      <input type="password" id="newUserPass" placeholder="Set password for new user" />
+      <label>Firebase Authentication UID *</label>
+      <input type="text" id="newUserUid" placeholder="Create the account in Firebase Authentication first, then paste its UID" />
+      <p style="font-size:0.76rem; color:var(--muted);">For security, account passwords are never created or handled by this page. Create the account in Firebase Authentication, then register its UID here.</p>
       <label>Assign Channels to This User</label>
       <div id="newUserChannelChecks" class="channel-checks"></div>
       <button class="btn btn-primary" onclick="ownerAddUser()">Add User &amp; Save Channel Assignment</button>
@@ -279,13 +280,10 @@
   <!-- SETTINGS, CLOUDINARY & TURN SERVER OVERLAY -->
   <div id="settingsPanel" class="panel-overlay hidden">
     <div class="card">
-      <h2>Owner Email Configuration</h2>
+      <h2>Owner Security</h2>
       <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
-        Set the Owner email address that unlocks Owner Admin controls (channel creation, user creation, and channel assignment).
+        Owner access is controlled by a Firebase Authentication custom claim. It cannot be granted by changing an email address in this browser. Ask the system administrator to assign the owner claim securely.
       </p>
-      <label>Owner Email Address</label>
-      <input type="email" id="ownerEmailInput" placeholder="owner@karimrenewables.com" />
-      <button class="btn btn-primary" onclick="saveOwnerEmailSetting()">Save Owner Email</button>
     </div>
 
     <div class="card">
@@ -400,11 +398,6 @@
   };
 
   // Default Owner emails (can also be updated in Setup -> Owner Email)
-  const DEFAULT_OWNER_EMAILS = [
-    "knyakehbrima12@gmail.com",
-    "karimrenewables@gmail.com"
-  ];
-
   // Free Cloudinary unsigned upload config
   const CLOUDINARY_CONFIG = {
     cloudName: "j4i8gbkk",
@@ -424,7 +417,7 @@
   ];
 
   const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_FIREBASE_API_KEY");
-  let auth = null, db = null, secondaryApp = null, secondaryAuth = null;
+  let auth = null, db = null;
 
   if (isFirebaseConfigured) {
     firebase.initializeApp(firebaseConfig);
@@ -432,8 +425,6 @@
     db = firebase.firestore();
     db.enablePersistence().catch((err) => console.warn("Persistence notice:", err));
 
-    secondaryApp = firebase.initializeApp(firebaseConfig, "SecondaryUserProvisionApp");
-    secondaryAuth = secondaryApp.auth();
   }
 
   if ("serviceWorker" in navigator) {
@@ -461,24 +452,16 @@
   const LOCAL_DEMO_KEY = "karim_connect_demo_store_v3";
   const demoSessionMsgs = {};
 
-  function getConfiguredOwnerEmails() {
-    const custom = (localStorage.getItem("kc_owner_email") || "").trim().toLowerCase();
-    const list = DEFAULT_OWNER_EMAILS.map((e) => e.toLowerCase());
-    if (custom && !list.includes(custom)) list.unshift(custom);
-    return list;
-  }
-
-  function isOwnerUser(userObj = currentUser, userDoc = currentUserDoc) {
-    if (!userObj) return false;
-    if (userDoc && userDoc.role === "owner") return true;
-    const email = (userObj.email || "").toLowerCase();
-    return email && getConfiguredOwnerEmails().includes(email);
+  // Privileged access must come from a server-issued Firebase custom claim.
+  // Never trust localStorage, an email address, or a Firestore profile role for admin access.
+  function isOwnerUser(userObj = currentUser) {
+    return Boolean(userObj && userObj.ownerClaim === true);
   }
 
   function updateConnBadge() {
     const badge = document.getElementById("connBadge");
     if (!isFirebaseConfigured) {
-      badge.textContent = "Local Demo Mode";
+      badge.textContent = "Unavailable — Firebase setup required";
     } else {
       badge.textContent = navigator.onLine ? "● Connected (Firebase Cloud)" : "● Offline";
     }
@@ -491,8 +474,20 @@
     auth.onAuthStateChanged(async (user) => {
       if (user) {
         const savedName = localStorage.getItem("kc_display_name") || (user.email ? user.email.split("@")[0] : "Staff");
-        currentUser = { uid: user.uid, email: (user.email || "").toLowerCase(), name: savedName };
-        await onSignedIn();
+        const tokenInfo = await user.getIdTokenResult(true);
+        currentUser = {
+          uid: user.uid,
+          email: (user.email || "").toLowerCase(),
+          name: savedName,
+          ownerClaim: tokenInfo.claims.owner === true
+        };
+        try {
+          await onSignedIn();
+        } catch (err) {
+          console.error("Sign-in setup failed:", err);
+          document.getElementById("loginErr").textContent = err.message || "Account setup failed.";
+          await auth.signOut();
+        }
       } else {
         cleanupSubscriptions();
         document.getElementById("loginPanel").classList.remove("hidden");
@@ -528,38 +523,25 @@
 
     const displayName = name || email.split("@")[0];
 
-    if (!isFirebaseConfigured) {
-      const store = getDemoStore();
-      let existing = store.users.find((u) => (u.email || "").toLowerCase() === email);
-      const ownerFlag = getConfiguredOwnerEmails().includes(email);
-      if (!existing) {
-        existing = {
-          uid: "u_" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12),
-          email,
-          name: displayName,
-          role: ownerFlag ? "owner" : "member",
-          assignedChannels: ownerFlag ? ["general", "field-ops", "helpdesk-dispatch"] : ["general"]
-        };
-        store.users.push(existing);
-        saveDemoStore(store);
-      } else {
-        existing.name = displayName;
-        if (ownerFlag) existing.role = "owner";
-        saveDemoStore(store);
-      }
-      currentUser = { uid: existing.uid, email: existing.email, name: existing.name };
-      localStorage.setItem("kc_demo_user", JSON.stringify(currentUser));
-      onSignedIn();
+    if (!isFirebaseConfigured || !auth) {
+      errEl.textContent = "Firebase is not configured. Secure sign-in is unavailable.";
       return;
     }
 
     try {
       const cred = await auth.signInWithEmailAndPassword(email, pass);
+      const tokenInfo = await cred.user.getIdTokenResult(true);
       localStorage.setItem("kc_display_name", displayName);
-      currentUser = { uid: cred.user.uid, email: (cred.user.email || email).toLowerCase(), name: displayName };
+      currentUser = {
+        uid: cred.user.uid,
+        email: (cred.user.email || email).toLowerCase(),
+        name: displayName,
+        ownerClaim: tokenInfo.claims.owner === true
+      };
       await onSignedIn();
     } catch (e) {
       errEl.textContent = e.message;
+      if (auth && auth.currentUser) await auth.signOut();
     }
   }
 
@@ -602,7 +584,7 @@
 
   async function ensureUserProfileDoc() {
     if (!currentUser) return;
-    const ownerFlag = getConfiguredOwnerEmails().includes((currentUser.email || "").toLowerCase());
+    const ownerFlag = isOwnerUser();
 
     if (!isFirebaseConfigured) {
       const store = getDemoStore();
@@ -630,40 +612,12 @@
     const userRef = db.collection("users").doc(currentUser.uid);
     const snap = await userRef.get();
     if (!snap.exists) {
-      // Check if owner pre-created a record keyed by email
-      const emailQuery = await db.collection("users").where("email", "==", currentUser.email).limit(1).get();
-      if (!emailQuery.empty) {
-        const pre = emailQuery.docs[0].data();
-        const merged = {
-          uid: currentUser.uid,
-          email: currentUser.email,
-          name: currentUser.name || pre.name || currentUser.email,
-          role: ownerFlag ? "owner" : (pre.role || "member"),
-          assignedChannels: Array.isArray(pre.assignedChannels) ? pre.assignedChannels : []
-        };
-        await userRef.set(merged, { merge: true });
-        if (emailQuery.docs[0].id !== currentUser.uid) {
-          await emailQuery.docs[0].ref.delete().catch(() => {});
-        }
-        currentUserDoc = merged;
-      } else {
-        const initial = {
-          uid: currentUser.uid,
-          email: currentUser.email,
-          name: currentUser.name,
-          role: ownerFlag ? "owner" : "member",
-          assignedChannels: ownerFlag ? DEFAULT_CHANNELS.map((c) => c.id) : []
-        };
-        await userRef.set(initial, { merge: true });
-        currentUserDoc = initial;
-      }
-    } else {
-      const existing = snap.data();
-      const updates = { name: currentUser.name, email: currentUser.email };
-      if (ownerFlag && existing.role !== "owner") updates.role = "owner";
-      await userRef.set(updates, { merge: true });
-      currentUserDoc = { ...existing, ...updates, uid: currentUser.uid };
+      throw new Error("This account has not been registered by the Karim Connect Owner. Contact your administrator.");
     }
+    const existing = snap.data();
+    const updates = { name: currentUser.name, email: currentUser.email };
+    await userRef.set(updates, { merge: true });
+    currentUserDoc = { ...existing, ...updates, uid: currentUser.uid };
   }
 
   async function onSignedIn() {
@@ -671,7 +625,6 @@
     document.getElementById("userPill").textContent = currentUser.name;
     loadTurnSettings();
     loadCloudinarySettings();
-    loadOwnerEmailSetting();
 
     await ensureUserProfileDoc();
     applyRoleUi();
@@ -907,7 +860,7 @@
 
     usersBox.innerHTML = allUsers.map((u) => {
       const assigned = Array.isArray(u.assignedChannels) ? u.assignedChannels : [];
-      const isOwn = u.role === "owner" || getConfiguredOwnerEmails().includes((u.email || "").toLowerCase());
+      const isOwn = u.uid === currentUser.uid && isOwnerUser();
       const checksHtml = allChannels.map((ch) => {
         const checked = isOwn || assigned.includes(ch.id) ? "checked" : "";
         return `
@@ -988,61 +941,33 @@
     const msgEl = document.getElementById("ownerActionMsg");
     const name = document.getElementById("newUserName").value.trim();
     const email = document.getElementById("newUserEmail").value.trim().toLowerCase();
-    const pass = document.getElementById("newUserPass").value;
+    const targetUid = document.getElementById("newUserUid").value.trim();
     const selectedChannels = Array.from(document.querySelectorAll(".new-user-ch-cb:checked")).map((cb) => cb.value);
 
-    if (!name || !email) {
-      msgEl.textContent = "Please enter both user name and email.";
+    if (!name || !email || !targetUid) {
+      msgEl.textContent = "Please enter the user's name, email, and Firebase Authentication UID.";
       return;
     }
 
-    if (!isFirebaseConfigured) {
-      const store = getDemoStore();
-      const uid = "u_" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12);
-      const existingIdx = store.users.findIndex((u) => (u.email || "").toLowerCase() === email);
-      const record = {
-        uid,
-        email,
-        name,
-        role: getConfiguredOwnerEmails().includes(email) ? "owner" : "member",
-        assignedChannels: selectedChannels
-      };
-      if (existingIdx >= 0) store.users[existingIdx] = record;
-      else store.users.push(record);
-      saveDemoStore(store);
-      allUsers = store.users;
-      document.getElementById("newUserName").value = "";
-      document.getElementById("newUserEmail").value = "";
-      document.getElementById("newUserPass").value = "";
-      msgEl.textContent = `User ${name} added with ${selectedChannels.length} channel(s) assigned.`;
-      renderSignedInUsersStrip();
-      renderOwnerAdminPanel();
+    if (!isFirebaseConfigured || !db) {
+      msgEl.textContent = "Firebase must be configured before team accounts can be registered.";
       return;
     }
 
     try {
-      let targetUid = null;
-      if (pass && pass.length >= 6 && secondaryAuth) {
-        const createdCred = await secondaryAuth.createUserWithEmailAndPassword(email, pass);
-        targetUid = createdCred.user.uid;
-        await secondaryAuth.signOut();
-      } else {
-        targetUid = "pending_" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
-      }
-
       await db.collection("users").doc(targetUid).set({
         uid: targetUid,
         email,
         name,
-        role: getConfiguredOwnerEmails().includes(email) ? "owner" : "member",
+        role: "member",
         assignedChannels: selectedChannels,
         updatedAt: new Date().toISOString()
       }, { merge: true });
 
       document.getElementById("newUserName").value = "";
       document.getElementById("newUserEmail").value = "";
-      document.getElementById("newUserPass").value = "";
-      msgEl.textContent = `Added ${name} (${email}) with assigned channels: ${selectedChannels.join(", ") || "none"}.`;
+      document.getElementById("newUserUid").value = "";
+      msgEl.textContent = `Registered ${name} (${email}) with assigned channels: ${selectedChannels.join(", ") || "none"}.`;
     } catch (err) {
       msgEl.textContent = "Error adding user: " + err.message;
     }
@@ -1284,21 +1209,6 @@
     localStorage.setItem("kc_cld_upload_preset", document.getElementById("cldUploadPreset").value.trim());
     alert("Cloudinary upload settings saved.");
     toggleSettings();
-  }
-
-  function loadOwnerEmailSetting() {
-    document.getElementById("ownerEmailInput").value = localStorage.getItem("kc_owner_email") || DEFAULT_OWNER_EMAILS[0];
-  }
-
-  function saveOwnerEmailSetting() {
-    localStorage.setItem("kc_owner_email", document.getElementById("ownerEmailInput").value.trim().toLowerCase());
-    ensureUserProfileDoc().then(() => {
-      applyRoleUi();
-      refreshRoomSelector();
-      renderOwnerAdminPanel();
-      alert("Owner email updated.");
-      toggleSettings();
-    });
   }
 
   function uploadToCloudinaryAuto(blob, fileName, cloudName, uploadPreset, folderName, onProgress) {
