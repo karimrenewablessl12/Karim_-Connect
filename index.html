@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f5132" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <title>Karim Connect — Team Chat, Media &amp; Calls</title>
+  <style>
+    :root {
+      --primary: #0f5132;
+      --primary-dark: #083320;
+      --primary-light: #198754;
+      --accent: #f59e0b;
+      --bg: #eef2f5;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --border: #cbd5e1;
+      --sent-bg: #dcfce7;
+      --recv-bg: #ffffff;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff; padding: 12px 14px; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18); z-index: 20;
+    }
+    .header-row { display: flex; justify-content: space-between; align-items: center; max-width: 960px; margin: 0 auto; gap: 8px; }
+    .brand h1 { margin: 0; font-size: 1.08rem; letter-spacing: 0.3px; }
+    .brand small { display: block; font-size: 0.72rem; color: #a7f3d0; }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .icon-btn {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+      color: #fff; padding: 6px 10px; border-radius: 18px; font-size: 0.78rem;
+      font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .icon-btn:active { opacity: 0.8; }
+
+    .app-wrap { flex: 1; display: flex; flex-direction: column; max-width: 960px; width: 100%; margin: 0 auto; overflow: hidden; position: relative; }
+
+    .panel-overlay {
+      position: absolute; inset: 0; background: var(--bg); z-index: 30;
+      overflow-y: auto; padding: 16px;
+    }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px;
+      border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; color: var(--primary); }
+    label { display: block; font-size: 0.8rem; font-weight: 600; margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.9rem; background: #fff;
+    }
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700;
+      font-size: 0.9rem; cursor: pointer; margin-top: 12px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    .room-bar {
+      background: #fff; padding: 8px 12px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .room-bar select { width: auto; flex: 1; padding: 6px 10px; font-size: 0.85rem; font-weight: 600; }
+
+    .incoming-banner {
+      background: #fef3c7; border-bottom: 2px solid var(--accent); padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-shrink: 0;
+    }
+    .incoming-banner strong { font-size: 0.88rem; color: #92400e; }
+    .call-pill {
+      padding: 6px 12px; border: none; border-radius: 16px; font-weight: 700;
+      font-size: 0.8rem; cursor: pointer; color: #fff;
+    }
+
+    .messages {
+      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .msg {
+      max-width: 82%; padding: 9px 12px; border-radius: 12px; position: relative;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08); word-wrap: break-word; font-size: 0.9rem;
+    }
+    .msg.sent { align-self: flex-end; background: var(--sent-bg); border-bottom-right-radius: 3px; }
+    .msg.recv { align-self: flex-start; background: var(--recv-bg); border-bottom-left-radius: 3px; }
+    .msg-meta {
+      font-size: 0.7rem; color: var(--muted); margin-bottom: 4px;
+      display: flex; justify-content: space-between; gap: 10px;
+    }
+    .msg-sender { font-weight: 700; color: var(--primary); }
+    .msg img {
+      max-width: 100%; max-height: 240px; border-radius: 8px; display: block;
+      margin-top: 4px; cursor: pointer; object-fit: cover;
+    }
+    .msg video { max-width: 100%; max-height: 240px; border-radius: 8px; margin-top: 4px; display: block; }
+    .msg audio { width: 220px; max-width: 100%; margin-top: 4px; height: 36px; }
+    .doc-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15,81,50,0.07); border: 1px solid rgba(15,81,50,0.2);
+      padding: 8px 10px; border-radius: 8px; margin-top: 4px; text-decoration: none; color: var(--text);
+    }
+    .doc-card span { font-size: 0.82rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .upload-bar {
+      background: #e0f2fe; color: #0369a1; font-size: 0.78rem; font-weight: 600;
+      padding: 6px 12px; text-align: center; flex-shrink: 0;
+    }
+
+    .composer {
+      background: #fff; border-top: 1px solid var(--border); padding: 8px 10px;
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    .c-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border);
+      background: #f8fafc; font-size: 1rem; cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .c-btn.recording { background: var(--danger); color: #fff; border-color: var(--danger); animation: pulse 1s infinite; }
+    .composer input[type="text"] {
+      flex: 1; padding: 9px 12px; border-radius: 20px; border: 1px solid var(--border); font-size: 0.9rem;
+    }
+    .send-btn {
+      background: var(--primary); color: #fff; border: none; border-radius: 20px;
+      padding: 9px 15px; font-weight: 700; font-size: 0.85rem; cursor: pointer; flex-shrink: 0;
+    }
+
+    .call-screen {
+      position: fixed; inset: 0; background: #0b141a; color: #fff; z-index: 100;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 16px;
+    }
+    .call-top { text-align: center; z-index: 2; }
+    .call-top h3 { margin: 0; font-size: 1.15rem; }
+    .call-status { font-size: 0.82rem; color: #a7f3d0; margin-top: 4px; }
+    .video-stage {
+      flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
+      margin: 12px 0; border-radius: 14px; overflow: hidden; background: #111b21;
+    }
+    #remoteVideo { width: 100%; height: 100%; object-fit: cover; }
+    #localVideo {
+      position: absolute; bottom: 12px; right: 12px; width: 110px; height: 150px;
+      object-fit: cover; border-radius: 10px; border: 2px solid #fff; background: #000;
+    }
+    .call-controls {
+      display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; z-index: 2; padding-bottom: 10px;
+    }
+    .ctrl-btn {
+      padding: 11px 16px; border-radius: 24px; border: none; font-weight: 700;
+      font-size: 0.82rem; cursor: pointer; color: #fff; background: rgba(255,255,255,0.18);
+    }
+    .ctrl-btn.end { background: var(--danger); }
+    .ctrl-btn.warn { background: var(--accent); color: #000; }
+
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 120;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
+
+    .hidden { display: none !important; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.55; } 100% { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="brand">
+      <h1>KARIM CONNECT</h1>
+      <small id="connBadge">Initializing...</small>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="startCall('audio')" title="Voice Call">&#128222; Audio</button>
+      <button class="icon-btn" onclick="startCall('video')" title="Video Call">&#128249; Video</button>
+      <button class="icon-btn" onclick="toggleSettings()">&#9881; Setup</button>
+    </div>
+  </div>
+</header>
+
+<div class="app-wrap">
+
+  <!-- LOGIN OVERLAY -->
+  <div id="loginPanel" class="panel-overlay">
+    <div class="card">
+      <h2>Karim Renewables Team Sign In</h2>
+      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
+        Restricted internal workspace for Karim Renewables staff &amp; field engineers.
+      </p>
+      <label>Display Name *</label>
+      <input type="text" id="loginName" placeholder="e.g., Nyakeh Brima Karim" />
+      <label>Company Email *</label>
+      <input type="email" id="loginEmail" placeholder="staff@karimrenewables.com" />
+      <label>Password *</label>
+      <input type="password" id="loginPass" placeholder="••••••••" />
+      <button class="btn btn-primary" onclick="handleLogin()">Enter Karim Connect</button>
+      <p id="loginErr" style="color:var(--danger); font-size:0.82rem;"></p>
+    </div>
+  </div>
+
+  <!-- SETTINGS, CLOUDINARY & TURN SERVER OVERLAY -->
+  <div id="settingsPanel" class="panel-overlay hidden">
+    <div class="card">
+      <h2>Cloudinary Free Media Upload Settings</h2>
+      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
+        Uploads photos, voice notes, videos, and documents to Cloudinary without needing Firebase Storage or a billing card.
+      </p>
+      <label>Cloudinary Cloud Name</label>
+      <input type="text" id="cldCloudName" placeholder="e.g., j4i8gbkk" />
+      <label>Unsigned Upload Preset Name</label>
+      <input type="text" id="cldUploadPreset" placeholder="e.g., karim_connect_unsigned" />
+      <button class="btn btn-primary" onclick="saveCloudinarySettings()">Save Cloudinary Settings</button>
+    </div>
+
+    <div class="card">
+      <h2>WebRTC TURN Relay Settings</h2>
+      <p style="font-size:0.82rem; color:var(--muted); margin-top:0;">
+        Paste your Xirsys Static TURN URL, Username, and Credential below so mobile audio &amp; video calls connect reliably across networks.
+      </p>
+      <label>TURN Server URL (e.g., turn:eu-turn4.xirsys.com:80?transport=udp)</label>
+      <input type="text" id="turnUrl" placeholder="turn:your-turn-server:3478" />
+      <label>TURN Username</label>
+      <input type="text" id="turnUser" placeholder="TURN username" />
+      <label>TURN Credential / Password</label>
+      <input type="password" id="turnPass" placeholder="TURN password" />
+      <button class="btn btn-primary" onclick="saveTurnSettings()">Save Call Relay Settings</button>
+      <button class="btn btn-secondary" onclick="toggleSettings()">Back to Chat</button>
+      <button class="btn btn-danger" onclick="handleLogout()">Sign Out</button>
+    </div>
+  </div>
+
+  <!-- ROOM SELECTOR -->
+  <div class="room-bar">
+    <select id="roomSelect" onchange="switchRoom()">
+      <option value="general"># General Team Channel</option>
+      <option value="field-ops"># Field Installations &amp; Solar Generators</option>
+      <option value="helpdesk-dispatch"># Help Desk &amp; Smart Breaker Ops</option>
+    </select>
+    <span id="userPill" style="font-size:0.75rem; font-weight:700; color:var(--primary);"></span>
+  </div>
+
+  <!-- INCOMING CALL BANNER -->
+  <div id="incomingBanner" class="incoming-banner hidden">
+    <strong id="incomingText">Incoming Call...</strong>
+    <div style="display:flex; gap:6px;">
+      <button class="call-pill" style="background:var(--primary);" onclick="acceptIncomingCall()">Answer</button>
+      <button class="call-pill" style="background:var(--danger);" onclick="rejectIncomingCall()">Decline</button>
+    </div>
+  </div>
+
+  <!-- CHAT MESSAGES -->
+  <div id="messagesList" class="messages"></div>
+
+  <!-- UPLOAD PROGRESS -->
+  <div id="uploadBar" class="upload-bar hidden">Uploading file... 0%</div>
+
+  <!-- COMPOSER -->
+  <div class="composer">
+    <input type="file" id="fileInput" class="hidden" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" onchange="handleFileSelected(event)" />
+    <button class="c-btn" onclick="document.getElementById('fileInput').click()" title="Attach Image, Audio, Video or Document">&#128206;</button>
+    <button class="c-btn" id="micBtn" onclick="toggleVoiceNote()" title="Record Voice Note">&#127908;</button>
+    <input type="text" id="msgInput" placeholder="Message team..." onkeydown="if(event.key==='Enter') sendTextMessage()" />
+    <button class="send-btn" onclick="sendTextMessage()">Send</button>
+  </div>
+
+</div>
+
+<!-- ACTIVE CALL SCREEN -->
+<div id="callScreen" class="call-screen hidden">
+  <div class="call-top">
+    <h3 id="callTitle">Karim Connect Call</h3>
+    <div class="call-status" id="callStatus">Initializing media...</div>
+  </div>
+  <div class="video-stage">
+    <video id="remoteVideo" autoplay playsinline></video>
+    <video id="localVideo" autoplay muted playsinline></video>
+  </div>
+  <div class="call-controls">
+    <button class="ctrl-btn" id="muteAudioBtn" onclick="toggleMuteAudio()">Mute Mic</button>
+    <button class="ctrl-btn" id="muteVideoBtn" onclick="toggleMuteVideo()">Cam Off</button>
+    <button class="ctrl-btn warn" onclick="restartCallIce()">ICE Restart</button>
+    <button class="ctrl-btn end" onclick="endCall()">End Call</button>
+  </div>
+</div>
+
+<!-- IMAGE LIGHTBOX -->
+<div id="lightbox" class="lightbox hidden" onclick="this.classList.add('hidden')">
+  <img id="lightboxImg" src="" alt="Preview" />
+</div>
+
+<!-- Firebase Auth & Firestore SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+  // =========================================================================
+  // KARIM RENEWABLES FIREBASE CONFIG (karimconnect-22dbb)
+  // =========================================================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyD8stuAD89hCnP5IWdnmzVhMONYnnTRaZA",
+    authDomain: "karimconnect-22dbb.firebaseapp.com",
+    projectId: "karimconnect-22dbb",
+    storageBucket: "karimconnect-22dbb.firebasestorage.app",
+    messagingSenderId: "261841505030",
+    appId: "1:261841505030:web:b28d888c703eb9246c2c87",
+    measurementId: "G-BR4QCJ8SDE"
+  };
+
+  // =========================================================================
+  // FREE CLOUDINARY UNSIGNED UPLOAD CONFIG (PRE-FILLED FOR KARIM RENEWABLES)
+  // =========================================================================
+  const CLOUDINARY_CONFIG = {
+    cloudName: "j4i8gbkk",
+    uploadPreset: "karim_connect_unsigned"
+  };
+
+  // =========================================================================
+  // OPTIONAL: PASTE XIRSYS STATIC TURN CREDENTIALS HERE SO STAFF
+  // DON'T EVEN NEED TO TYPE THEM IN THE SETUP SCREEN
+  // =========================================================================
+  const DEFAULT_TURN = {
+    url: "",        // e.g. "turn:eu-turn4.xirsys.com:80?transport=udp"
+    username: "",   // Xirsys Static Username
+    credential: ""  // Xirsys Static Credential
+  };
+
+  const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_FIREBASE_API_KEY");
+  let auth = null, db = null;
+
+  if (isFirebaseConfigured) {
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    db.enablePersistence().catch((err) => console.warn("Persistence notice:", err));
+  }
+
+  // Register Service Worker for index.html PWA
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((err) => {
+        console.warn("SW registration failed:", err);
+      });
+    });
+  }
+
+  let currentUser = null;
+  let currentRoom = "general";
+  let unsubMessages = null;
+  let unsubCalls = null;
+  const LOCAL_DEMO_KEY = "karim_connect_demo_msgs_v2";
+  const demoSessionMsgs = {};
+
+  function updateConnBadge() {
+    const badge = document.getElementById("connBadge");
+    if (!isFirebaseConfigured) {
+      badge.textContent = "Local Demo Mode (Configure Firebase for Live Cloud)";
+    } else {
+      badge.textContent = navigator.onLine ? "● Connected (Firebase Cloud)" : "● Offline";
+    }
+  }
+  window.addEventListener("online", updateConnBadge);
+  window.addEventListener("offline", updateConnBadge);
+  updateConnBadge();
+
+  if (isFirebaseConfigured) {
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        const savedName = localStorage.getItem("kc_display_name") || user.email.split("@")[0];
+        currentUser = { uid: user.uid, email: user.email, name: savedName };
+        onSignedIn();
+      } else {
+        document.getElementById("loginPanel").classList.remove("hidden");
+      }
+    });
+  } else {
+    const demoUser = JSON.parse(localStorage.getItem("kc_demo_user") || "null");
+    if (demoUser) {
+      currentUser = demoUser;
+      onSignedIn();
+    }
+  }
+
+  async function handleLogin() {
+    const name = document.getElementById("loginName").value.trim() || "Team Member";
+    const email = document.getElementById("loginEmail").value.trim();
+    const pass = document.getElementById("loginPass").value;
+    const errEl = document.getElementById("loginErr");
+    errEl.textContent = "";
+
+    if (!email) {
+      errEl.textContent = "Please enter your company email.";
+      return;
+    }
+
+    if (!isFirebaseConfigured) {
+      currentUser = { uid: "demo-" + Date.now(), email, name };
+      localStorage.setItem("kc_demo_user", JSON.stringify(currentUser));
+      onSignedIn();
+      return;
+    }
+
+    try {
+      const cred = await auth.signInWithEmailAndPassword(email, pass);
+      localStorage.setItem("kc_display_name", name);
+      currentUser = { uid: cred.user.uid, email: cred.user.email, name };
+      onSignedIn();
+    } catch (e) {
+      errEl.textContent = e.message;
+    }
+  }
+
+  function handleLogout() {
+    if (isFirebaseConfigured && auth) auth.signOut();
+    localStorage.removeItem("kc_demo_user");
+    currentUser = null;
+    document.getElementById("settingsPanel").classList.add("hidden");
+    document.getElementById("loginPanel").classList.remove("hidden");
+  }
+
+  function onSignedIn() {
+    document.getElementById("loginPanel").classList.add("hidden");
+    document.getElementById("userPill").textContent = currentUser.name;
+    loadTurnSettings();
+    loadCloudinarySettings();
+    subscribeRoomMessages();
+    listenForIncomingCalls();
+  }
+
+  function toggleSettings() {
+    document.getElementById("settingsPanel").classList.toggle("hidden");
+  }
+
+  function switchRoom() {
+    currentRoom = document.getElementById("roomSelect").value;
+    subscribeRoomMessages();
+  }
+
+  function getDemoRoomMessages(room) {
+    const persisted = JSON.parse(localStorage.getItem(LOCAL_DEMO_KEY) || "{}")[room] || [];
+    const inMemory = demoSessionMsgs[room] || [];
+    return [...persisted, ...inMemory];
+  }
+
+  function subscribeRoomMessages() {
+    const list = document.getElementById("messagesList");
+    list.innerHTML = "";
+
+    if (!isFirebaseConfigured) {
+      renderMessages(getDemoRoomMessages(currentRoom));
+      return;
+    }
+
+    if (unsubMessages) unsubMessages();
+    unsubMessages = db.collection("rooms").doc(currentRoom).collection("messages")
+      .orderBy("createdAt", "asc")
+      .limitToLast(100)
+      .onSnapshot((snap) => {
+        const msgs = [];
+        snap.forEach((doc) => msgs.push({ id: doc.id, ...doc.data() }));
+        renderMessages(msgs);
+      });
+  }
+
+  function renderMessages(msgs) {
+    const list = document.getElementById("messagesList");
+    if (msgs.length === 0) {
+      list.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:0.84rem; margin-top:20px;">No messages in #${escapeHtml(currentRoom)} yet. Send a message, voice note, photo, video, or document below.</div>`;
+      return;
+    }
+
+    list.innerHTML = msgs.map((m) => {
+      const isMine = currentUser && m.senderUid === currentUser.uid;
+      const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+      let bodyHtml = "";
+
+      if (m.type === "image") {
+        bodyHtml = `<img src="${escapeAttr(m.mediaUrl)}" alt="${escapeAttr(m.fileName || 'Image')}" onclick="openLightbox('${escapeAttr(m.mediaUrl)}')" />`;
+      } else if (m.type === "audio") {
+        bodyHtml = `<audio controls src="${escapeAttr(m.mediaUrl)}"></audio>`;
+      } else if (m.type === "video") {
+        bodyHtml = `<video controls playsinline src="${escapeAttr(m.mediaUrl)}"></video>`;
+      } else if (m.type === "doc") {
+        bodyHtml = `<a class="doc-card" href="${escapeAttr(m.mediaUrl)}" target="_blank" rel="noopener" download="${escapeAttr(m.fileName || 'document')}">
+          <span>&#128196; ${escapeHtml(m.fileName || "Document")}</span>
+          <strong>Download</strong>
+        </a>`;
+      } else {
+        bodyHtml = `<div>${escapeHtml(m.text || "")}</div>`;
+      }
+
+      return `
+        <div class="msg ${isMine ? "sent" : "recv"}">
+          <div class="msg-meta">
+            <span class="msg-sender">${escapeHtml(m.senderName || "Staff")}</span>
+            <span>${timeStr}</span>
+          </div>
+          ${bodyHtml}
+        </div>
+      `;
+    }).join("");
+
+    list.scrollTop = list.scrollHeight;
+  }
+
+  async function saveMessageRecord(payload, persistLocally = true) {
+    const msg = {
+      senderUid: currentUser.uid,
+      senderName: currentUser.name,
+      createdAt: new Date().toISOString(),
+      ...payload
+    };
+
+    if (!isFirebaseConfigured) {
+      if (persistLocally) {
+        try {
+          const all = JSON.parse(localStorage.getItem(LOCAL_DEMO_KEY) || "{}");
+          all[currentRoom] = (all[currentRoom] || []).slice(-49);
+          all[currentRoom].push(msg);
+          localStorage.setItem(LOCAL_DEMO_KEY, JSON.stringify(all));
+          renderMessages(getDemoRoomMessages(currentRoom));
+          return;
+        } catch (err) {
+          console.warn("Demo storage full, keeping in memory:", err);
+        }
+      }
+      demoSessionMsgs[currentRoom] = demoSessionMsgs[currentRoom] || [];
+      demoSessionMsgs[currentRoom].push(msg);
+      renderMessages(getDemoRoomMessages(currentRoom));
+      return;
+    }
+
+    await db.collection("rooms").doc(currentRoom).collection("messages").add(msg);
+  }
+
+  async function sendTextMessage() {
+    const input = document.getElementById("msgInput");
+    const text = input.value.trim();
+    if (!text || !currentUser) return;
+    input.value = "";
+    await saveMessageRecord({ type: "text", text }, true);
+  }
+
+  function classifyFile(file) {
+    const t = (file.type || "").toLowerCase();
+    const name = (file.name || "").toLowerCase();
+    if (t.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) return "image";
+    if (t.startsWith("audio/") || (/\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(name) && t.startsWith("audio/"))) return "audio";
+    if (t.startsWith("video/") || /\.(mp4|mov|webm|mkv|avi)$/i.test(name)) return "video";
+    return "doc";
+  }
+
+  function compressImage(file, maxDim = 1280, quality = 0.78) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+        canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", quality);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  }
+
+  async function handleFileSelected(event) {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || !currentUser) return;
+
+    const kind = classifyFile(file);
+    let uploadBlob = file;
+    if (kind === "image") {
+      uploadBlob = await compressImage(file);
+    }
+
+    await uploadAndSendMedia(uploadBlob, file.name, kind);
+  }
+
+  function getCloudinarySettings() {
+    return {
+      cloudName: (localStorage.getItem("kc_cld_cloud_name") || CLOUDINARY_CONFIG.cloudName || "").trim(),
+      uploadPreset: (localStorage.getItem("kc_cld_upload_preset") || CLOUDINARY_CONFIG.uploadPreset || "").trim()
+    };
+  }
+
+  function loadCloudinarySettings() {
+    const cfg = getCloudinarySettings();
+    const cnEl = document.getElementById("cldCloudName");
+    const prEl = document.getElementById("cldUploadPreset");
+    if (cnEl) cnEl.value = cfg.cloudName;
+    if (prEl) prEl.value = cfg.uploadPreset;
+  }
+
+  function saveCloudinarySettings() {
+    const cn = document.getElementById("cldCloudName").value.trim();
+    const pr = document.getElementById("cldUploadPreset").value.trim();
+    localStorage.setItem("kc_cld_cloud_name", cn);
+    localStorage.setItem("kc_cld_upload_preset", pr);
+    alert("Cloudinary upload settings saved.");
+    toggleSettings();
+  }
+
+  function getCloudinaryResourceType(kind) {
+    if (kind === "image") return "image";
+    if (kind === "video" || kind === "audio") return "video";
+    return "raw";
+  }
+
+  function uploadToCloudinary(blob, fileName, kind, cloudName, uploadPreset, onProgress) {
+    return new Promise((resolve, reject) => {
+      const resourceType = getCloudinaryResourceType(kind);
+      const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`;
+      const formData = new FormData();
+      formData.append("file", blob, fileName);
+      formData.append("upload_preset", uploadPreset);
+      formData.append("folder", `karim_connect/${currentRoom}`);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", endpoint, true);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && typeof onProgress === "function") {
+          onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+
+      xhr.onload = () => {
+        try {
+          const resp = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status >= 200 && xhr.status < 300 && resp.secure_url) {
+            resolve(resp.secure_url);
+          } else {
+            reject(new Error((resp.error && resp.error.message) || `Upload failed (HTTP ${xhr.status})`));
+          }
+        } catch (err) {
+          reject(new Error("Invalid response from Cloudinary."));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error("Network error while uploading to Cloudinary."));
+      xhr.send(formData);
+    });
+  }
+
+  async function uploadAndSendMedia(blob, fileName, kind) {
+    const bar = document.getElementById("uploadBar");
+    bar.classList.remove("hidden");
+    bar.textContent = `Preparing ${fileName}...`;
+
+    const cld = getCloudinarySettings();
+    if (cld.cloudName && cld.uploadPreset) {
+      try {
+        bar.textContent = `Uploading ${fileName}... 0%`;
+        const mediaUrl = await uploadToCloudinary(
+          blob,
+          fileName,
+          kind,
+          cld.cloudName,
+          cld.uploadPreset,
+          (pct) => {
+            bar.textContent = `Uploading ${fileName}... ${pct}%`;
+          }
+        );
+        bar.classList.add("hidden");
+        await saveMessageRecord({ type: kind, mediaUrl, fileName, storageHost: "cloudinary" }, false);
+        return;
+      } catch (err) {
+        bar.classList.add("hidden");
+        alert("Cloudinary upload failed: " + err.message);
+        return;
+      }
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    bar.classList.add("hidden");
+    await saveMessageRecord({ type: kind, mediaUrl: objectUrl, fileName, storageHost: "local-session" }, false);
+  }
+
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let recordedMimeType = "audio/webm";
+
+  async function toggleVoiceNote() {
+    const btn = document.getElementById("micBtn");
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+      btn.classList.remove("recording");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const supportedType = preferredTypes.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+      mediaRecorder = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
+      recordedMimeType = mediaRecorder.mimeType || supportedType || "audio/webm";
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+      };
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunks, { type: recordedMimeType });
+        const ext = recordedMimeType.includes("mp4") ? "m4a" : recordedMimeType.includes("ogg") ? "ogg" : "webm";
+        await uploadAndSendMedia(blob, `voice_note_${Date.now()}.${ext}`, "audio");
+      };
+      mediaRecorder.start();
+      btn.classList.add("recording");
+    } catch (err) {
+      alert("Microphone access denied or unavailable: " + err.message);
+    }
+  }
+
+  function openLightbox(url) {
+    document.getElementById("lightboxImg").src = url;
+    document.getElementById("lightbox").classList.remove("hidden");
+  }
+
+  // WEBRTC AUDIO & VIDEO CALLING
+  let pc = null;
+  let localStream = null;
+  let remoteStream = null;
+  let activeCallId = null;
+  let isCaller = false;
+  let incomingCallDoc = null;
+  let remoteCandidateQueue = [];
+  let unsubCallDoc = null;
+  let unsubRemoteCandidates = null;
+  let audioMuted = false;
+  let videoMuted = false;
+  let lastAppliedRenegOfferSeq = 0;
+  let lastAppliedRenegAnswerSeq = 0;
+
+  function loadTurnSettings() {
+    document.getElementById("turnUrl").value = localStorage.getItem("kc_turn_url") || DEFAULT_TURN.url || "";
+    document.getElementById("turnUser").value = localStorage.getItem("kc_turn_user") || DEFAULT_TURN.username || "";
+    document.getElementById("turnPass").value = localStorage.getItem("kc_turn_pass") || DEFAULT_TURN.credential || "";
+  }
+
+  function saveTurnSettings() {
+    localStorage.setItem("kc_turn_url", document.getElementById("turnUrl").value.trim());
+    localStorage.setItem("kc_turn_user", document.getElementById("turnUser").value.trim());
+    localStorage.setItem("kc_turn_pass", document.getElementById("turnPass").value.trim());
+    alert("TURN relay settings saved.");
+    toggleSettings();
+  }
+
+  function getRtcConfig() {
+    const iceServers = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" }
+    ];
+    const turnUrl = localStorage.getItem("kc_turn_url") || DEFAULT_TURN.url;
+    const turnUser = localStorage.getItem("kc_turn_user") || DEFAULT_TURN.username;
+    const turnPass = localStorage.getItem("kc_turn_pass") || DEFAULT_TURN.credential;
+    if (turnUrl) {
+      iceServers.push({
+        urls: turnUrl,
+        username: turnUser || undefined,
+        credential: turnPass || undefined
+      });
+    }
+    return { iceServers, iceCandidatePoolSize: 10 };
+  }
+
+  async function flushRemoteCandidates() {
+    if (!pc || !pc.remoteDescription) return;
+    while (remoteCandidateQueue.length > 0) {
+      const cand = remoteCandidateQueue.shift();
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch (e) {
+        console.warn("Buffered candidate error:", e);
+      }
+    }
+  }
+
+  function queueOrAddRemoteCandidate(candData) {
+    if (!pc || !pc.remoteDescription) {
+      remoteCandidateQueue.push(candData);
+    } else {
+      pc.addIceCandidate(new RTCIceCandidate(candData)).catch((e) => console.warn("addIceCandidate error:", e));
+    }
+  }
+
+  function attachRemoteTracks(event) {
+    if (!remoteStream) {
+      remoteStream = new MediaStream();
+      document.getElementById("remoteVideo").srcObject = remoteStream;
+    }
+    if (event.streams && event.streams[0]) {
+      event.streams[0].getTracks().forEach((track) => {
+        if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
+          remoteStream.addTrack(track);
+        }
+      });
+    } else if (event.track && !remoteStream.getTracks().some((t) => t.id === event.track.id)) {
+      remoteStream.addTrack(event.track);
+    }
+    document.getElementById("callStatus").textContent = "Connected (Live Audio/Video)";
+  }
+
+  function createPeerConnection(callDocRef, localCandidatesSubcol) {
+    remoteCandidateQueue = [];
+    lastAppliedRenegOfferSeq = 0;
+    lastAppliedRenegAnswerSeq = 0;
+    remoteStream = new MediaStream();
+    document.getElementById("remoteVideo").srcObject = remoteStream;
+
+    pc = new RTCPeerConnection(getRtcConfig());
+    localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+
+    pc.ontrack = (event) => attachRemoteTracks(event);
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate && callDocRef) {
+        callDocRef.collection(localCandidatesSubcol).add(event.candidate.toJSON());
+      }
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (!pc) return;
+      const st = pc.iceConnectionState;
+      const statusEl = document.getElementById("callStatus");
+      if (st === "checking") statusEl.textContent = "Negotiating network route (ICE)...";
+      if (st === "connected" || st === "completed") statusEl.textContent = "Connected";
+      if (st === "disconnected") statusEl.textContent = "Unstable network — tap ICE Restart if frozen";
+      if (st === "failed") statusEl.textContent = "Connection failed — check TURN server in Setup";
+    };
+  }
+
+  function isCallFresh(createdAtIso) {
+    if (!createdAtIso) return true;
+    const ageMs = Date.now() - new Date(createdAtIso).getTime();
+    return ageMs >= 0 && ageMs < 2 * 60 * 1000;
+  }
+
+  async function startCall(mode) {
+    if (!currentUser) return;
+    const isVideo = mode === "video";
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+    } catch (err) {
+      alert("Camera/Microphone permission required: " + err.message);
+      return;
+    }
+
+    isCaller = true;
+    document.getElementById("localVideo").srcObject = localStream;
+    document.getElementById("localVideo").classList.toggle("hidden", !isVideo);
+    document.getElementById("callTitle").textContent = `${isVideo ? "Video" : "Audio"} Call — #${currentRoom}`;
+    document.getElementById("callStatus").textContent = "Calling team...";
+    document.getElementById("callScreen").classList.remove("hidden");
+
+    if (!isFirebaseConfigured) {
+      document.getElementById("callStatus").textContent = "Preview Mode: Local media active (Configure Firebase for live peer calls)";
+      return;
+    }
+
+    const callDocRef = db.collection("calls").doc();
+    activeCallId = callDocRef.id;
+    createPeerConnection(callDocRef, "offerCandidates");
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+
+    await callDocRef.set({
+      room: currentRoom,
+      mode,
+      callerUid: currentUser.uid,
+      callerName: currentUser.name,
+      status: "ringing",
+      offer: { type: offer.type, sdp: offer.sdp },
+      renegotiateSeq: 0,
+      renegotiateAnswerSeq: 0,
+      createdAt: new Date().toISOString()
+    });
+
+    unsubCallDoc = callDocRef.onSnapshot(async (snap) => {
+      const data = snap.data();
+      if (!data || !pc) return;
+      if (data.status === "ended" || data.status === "rejected") {
+        cleanupCallState();
+        return;
+      }
+      if (!pc.currentRemoteDescription && data.answer) {
+        await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+        await flushRemoteCandidates();
+      }
+      if (
+        data.renegotiateAnswer &&
+        data.renegotiateAnswerSeq &&
+        data.renegotiateAnswerSeq > lastAppliedRenegAnswerSeq
+      ) {
+        lastAppliedRenegAnswerSeq = data.renegotiateAnswerSeq;
+        await pc.setRemoteDescription(new RTCSessionDescription(data.renegotiateAnswer));
+        await flushRemoteCandidates();
+      }
+    });
+
+    unsubRemoteCandidates = callDocRef.collection("answerCandidates").onSnapshot((snap) => {
+      snap.docChanges().forEach((change) => {
+        if (change.type === "added") {
+          queueOrAddRemoteCandidate(change.doc.data());
+        }
+      });
+    });
+  }
+
+  function listenForIncomingCalls() {
+    if (!isFirebaseConfigured) return;
+    if (unsubCalls) unsubCalls();
+
+    unsubCalls = db.collection("calls")
+      .where("status", "==", "ringing")
+      .onSnapshot((snap) => {
+        let found = null;
+        snap.forEach((doc) => {
+          const d = doc.data();
+          if (d.callerUid !== currentUser.uid && !activeCallId && isCallFresh(d.createdAt)) {
+            found = { id: doc.id, ...d };
+          }
+        });
+
+        const banner = document.getElementById("incomingBanner");
+        if (found) {
+          incomingCallDoc = found;
+          document.getElementById("incomingText").textContent =
+            `Incoming ${found.mode.toUpperCase()} call from ${found.callerName} (#${found.room})`;
+          banner.classList.remove("hidden");
+        } else {
+          incomingCallDoc = null;
+          banner.classList.add("hidden");
+        }
+      });
+  }
+
+  async function acceptIncomingCall() {
+    if (!incomingCallDoc) return;
+    const callData = incomingCallDoc;
+    document.getElementById("incomingBanner").classList.add("hidden");
+    const isVideo = callData.mode === "video";
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+    } catch (err) {
+      alert("Camera/Microphone permission required: " + err.message);
+      return;
+    }
+
+    isCaller = false;
+    activeCallId = callData.id;
+    document.getElementById("localVideo").srcObject = localStream;
+    document.getElementById("localVideo").classList.toggle("hidden", !isVideo);
+    document.getElementById("callTitle").textContent = `${isVideo ? "Video" : "Audio"} Call with ${callData.callerName}`;
+    document.getElementById("callStatus").textContent = "Connecting...";
+    document.getElementById("callScreen").classList.remove("hidden");
+
+    const callDocRef = db.collection("calls").doc(activeCallId);
+    createPeerConnection(callDocRef, "answerCandidates");
+
+    unsubRemoteCandidates = callDocRef.collection("offerCandidates").onSnapshot((snap) => {
+      snap.docChanges().forEach((change) => {
+        if (change.type === "added") {
+          queueOrAddRemoteCandidate(change.doc.data());
+        }
+      });
+    });
+
+    await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+    await flushRemoteCandidates();
+
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+
+    await callDocRef.update({
+      status: "connected",
+      answer: { type: answer.type, sdp: answer.sdp }
+    });
+
+    unsubCallDoc = callDocRef.onSnapshot(async (snap) => {
+      const data = snap.data();
+      if (!data || !pc) return;
+      if (data.status === "ended") {
+        cleanupCallState();
+        return;
+      }
+      if (
+        data.renegotiateOffer &&
+        data.renegotiateSeq &&
+        data.renegotiateSeq > lastAppliedRenegOfferSeq
+      ) {
+        lastAppliedRenegOfferSeq = data.renegotiateSeq;
+        await pc.setRemoteDescription(new RTCSessionDescription(data.renegotiateOffer));
+        await flushRemoteCandidates();
+        const reAnswer = await pc.createAnswer();
+        await pc.setLocalDescription(reAnswer);
+        await callDocRef.update({
+          renegotiateAnswer: { type: reAnswer.type, sdp: reAnswer.sdp },
+          renegotiateAnswerSeq: data.renegotiateSeq
+        });
+      }
+    });
+  }
+
+  async function rejectIncomingCall() {
+    if (!incomingCallDoc || !isFirebaseConfigured) return;
+    await db.collection("calls").doc(incomingCallDoc.id).update({ status: "rejected" });
+    document.getElementById("incomingBanner").classList.add("hidden");
+    incomingCallDoc = null;
+  }
+
+  async function restartCallIce() {
+    if (!pc || !activeCallId || !isFirebaseConfigured) return;
+    document.getElementById("callStatus").textContent = "Restarting ICE connection...";
+    const callDocRef = db.collection("calls").doc(activeCallId);
+    const snap = await callDocRef.get();
+    const currentSeq = (snap.data() && snap.data().renegotiateSeq) || 0;
+    const nextSeq = currentSeq + 1;
+
+    const offer = await pc.createOffer({ iceRestart: true });
+    await pc.setLocalDescription(offer);
+    await callDocRef.update({
+      renegotiateOffer: { type: offer.type, sdp: offer.sdp },
+      renegotiateSeq: nextSeq
+    });
+  }
+
+  function toggleMuteAudio() {
+    if (!localStream) return;
+    audioMuted = !audioMuted;
+    localStream.getAudioTracks().forEach((t) => (t.enabled = !audioMuted));
+    document.getElementById("muteAudioBtn").textContent = audioMuted ? "Unmute Mic" : "Mute Mic";
+  }
+
+  function toggleMuteVideo() {
+    if (!localStream) return;
+    videoMuted = !videoMuted;
+    localStream.getVideoTracks().forEach((t) => (t.enabled = !videoMuted));
+    document.getElementById("muteVideoBtn").textContent = videoMuted ? "Cam On" : "Cam Off";
+  }
+
+  async function endCall() {
+    if (activeCallId && isFirebaseConfigured) {
+      try {
+        await db.collection("calls").doc(activeCallId).update({ status: "ended" });
+      } catch (e) {}
+    }
+    cleanupCallState();
+  }
+
+  function cleanupCallState() {
+    if (unsubCallDoc) { unsubCallDoc(); unsubCallDoc = null; }
+    if (unsubRemoteCandidates) { unsubRemoteCandidates(); unsubRemoteCandidates = null; }
+    if (pc) { pc.close(); pc = null; }
+    if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+    remoteStream = null;
+    activeCallId = null;
+    isCaller = false;
+    audioMuted = false;
+    videoMuted = false;
+    document.getElementById("remoteVideo").srcObject = null;
+    document.getElementById("localVideo").srcObject = null;
+    document.getElementById("callScreen").classList.add("hidden");
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(str).replace(/`/g, "&#96;");
+  }
+</script>
+</body>
+</html>

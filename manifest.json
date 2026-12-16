@@ -1,0 +1,26 @@
+{
+  "id": "karim-connect-pwa",
+  "name": "Karim Connect — Team Chat & Media",
+  "short_name": "Karim Connect",
+  "description": "Karim Renewables internal team messaging, voice/video calls, and media sharing PWA.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#eef2f5",
+  "theme_color": "#0f5132",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
